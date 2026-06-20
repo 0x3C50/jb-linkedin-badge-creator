@@ -21,6 +21,10 @@ class HttpHandler(BaseHTTPRequestHandler):
         query = {y[0]: y[1] for y in [x.split("=", 1) for x in path_split.query.split("&")]}
         code = query["code"]
         print(code)
+        # What's this url? This is an aws serverless function that forwards the request to linkedin's servers
+        # Jetbrains made it to hide the client credentials they need to use (the client secret), to prevent full access to their linkedin app
+        # The plugin secret comes from the plugin jar and is hardcoded. Technically, this could be used to extract the auth code before sending it back,
+        # but the auth code is limited in such a way, that it's basically useless except for identification and creating and modifying the badges.
         resp = requests.post("https://vmnr9qtn83.execute-api.eu-west-2.amazonaws.com/auth", data=json.dumps({
             "grant_type": "authorization_code",
             "code": code
@@ -81,6 +85,7 @@ def ask_user():
 
 def main():
     print("Authorizing...")
+    # linkedin oauth2 url that asks for your login, then forwards a token with the openid, profile and rw_credibilitySignals permissions to localhost:19191 (this device)
     link = "https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=78ue55jmgrtzuj&redirect_uri=http%3A%2F%2Flocalhost%3A19191%2Fcallback&state=lolk&enable_extended_login=true&scope=openid+profile+rw_credibilitySignals"
     print(f"open this link: {link}")
     with HTTPServer(("127.0.0.1", 19191), HttpHandler) as x:
@@ -89,11 +94,13 @@ def main():
         x.serve_forever()
     global access_token
     print(f"got access token: {access_token}")
+    # Linkedin api url to retrieve user data
     print("you are: "+requests.get("https://api.linkedin.com/v2/userinfo", headers={"Authorization": f"Bearer {access_token}"}).json()["name"])
 
     while True:
         product, skill_id = ask_user()
         external_id = "".join(random.choices(string.ascii_letters, k=8))
+        # Linkedin api url to add / modify the badges
         resp = requests.post("https://api.linkedin.com/rest/credibilitySignalV2", data=json.dumps({
             "entityType": "APP",
             "issuer": "JETBRAINS",
